@@ -1,39 +1,51 @@
-/* eslint-disable react/jsx-no-useless-fragment */
 import * as React from 'react';
 
 type WhenProps = {
-    children: React.ReactNode,
-    isTrue?: boolean,
-    limit?: number,
+  children: React.ReactNode;
+  isTrue?: boolean;
+  limit?: number;
 };
 
-const RenderWhen = ({ limit, isTrue, children }:WhenProps) => {
-    const list:React.ReactNode[] = [];
+type IfProps = {
+  children: React.ReactNode;
+  isTrue: boolean;
+};
 
-    if (isTrue !== true) {
-        return null;
-    }
+type ElseProps = {
+  children: React.ReactNode;
+};
 
-    React.Children.map(children, (child:any) => {
-        const { isTrue: isChildTrue } = child?.props || {};
+const RenderWhen = ({ limit = 1, isTrue = true, children }: WhenProps) => {
+  const result = React.useMemo(() => {
+    if (!isTrue) return null;
 
-        if (isChildTrue === true && list.length < limit) {
-            list.push(child);
-        }
+    const matched: React.ReactNode[] = [];
+    let fallback: React.ReactNode = null;
+
+    React.Children.forEach(children, (child) => {
+      if (!React.isValidElement(child)) return;
+
+      if (child.type === RenderWhen.Else) {
+        fallback = child;
+        return;
+      }
+
+      if (
+        child.type === RenderWhen.If &&
+        (child.props as IfProps).isTrue &&
+        matched.length < limit
+      ) {
+        matched.push(child);
+      }
     });
 
-    return (
-        <>
-            {list}
-        </>
-    );
+    return matched.length > 0 ? matched : fallback;
+  }, [children, isTrue, limit]);
+
+  return <>{result}</>;
 };
 
-RenderWhen.defaultProps = {
-    limit: 1,
-    isTrue: true,
-};
-
-RenderWhen.If = ({ children, isTrue }) => children;
+RenderWhen.If = ({ children }: IfProps): React.ReactElement => <>{children}</>;
+RenderWhen.Else = ({ children }: ElseProps): React.ReactElement => <>{children}</>;
 
 export default RenderWhen;
